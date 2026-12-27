@@ -88,10 +88,10 @@ SUB1~3 (교체 선수), RES (예비), MED (의무), KIT (장비), VAR (심판), 
 
 ```
 squadsniper/
-├── components/
-│   ├── GameInterface.tsx    # 게임 메인 로직
-│   ├── SetupScreen.tsx       # 선수 설정 화면
-│   └── Jersey.tsx            # 유니폼 컴포넌트
+├── screens/                  # 게임 화면, 결과 화면
+├── game/                     # 조준, 타이머, 입력, 유니폼 움직임
+├── draft/                    # 섞기, 뽑기 규칙 (순수 함수)
+├── components/               # 설정 화면, 공유 버튼, 광고
 ├── utils/
 │   └── audio.ts              # 사운드 효과
 ├── constants.ts              # 역할, 미션, 번역 정의
