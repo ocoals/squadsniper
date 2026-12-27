@@ -5,6 +5,7 @@ import { ResultScreen } from './screens/ResultScreen';
 import { TRANSLATIONS } from './content/translations';
 import { Assignment } from './draft/draft';
 import { createDeck, getParticipants } from './draft/settings';
+import { readUrlLanguage, replaceUrlLanguage } from './utils/language';
 import { loadSettings, saveSettings } from './utils/storage';
 
 // 언어별 메타 데이터
@@ -28,10 +29,20 @@ const META_DATA = {
 const App: React.FC = () => {
   const [mode, setMode] = useState<'setup' | 'game' | 'result'>('setup');
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [settings, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(() => {
+    const saved = loadSettings();
+    return { ...saved, language: readUrlLanguage(window.location.search) ?? saved.language };
+  });
   const { language } = settings;
 
   useEffect(() => saveSettings(settings), [settings]);
+
+  // 주소에 예전 언어가 남아 있으면 새로고침할 때 그 언어로 되돌아간다
+  useEffect(() => {
+    const { href } = window.location;
+    const next = replaceUrlLanguage(href, language);
+    if (next !== href) window.history.replaceState(null, '', next);
+  }, [language]);
 
   // 언어 변경 시 메타 태그 동적 업데이트
   useEffect(() => {
