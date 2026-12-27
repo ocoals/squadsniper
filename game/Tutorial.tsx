@@ -1,5 +1,5 @@
 import React from 'react';
-import { Language, TRANSLATIONS } from '../constants';
+import { Language, TRANSLATIONS } from '../content/translations';
 
 interface TutorialProps {
   language: Language;

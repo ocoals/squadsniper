@@ -1,42 +1,34 @@
 import React, { forwardRef } from 'react';
-import { Player } from '../types';
 import { Shirt, HelpCircle } from 'lucide-react';
 
 interface JerseyProps {
-  player: Player;
-  isHit: boolean;
+  /** 'bg-red-500' 같은 배경색 클래스 */
+  color: string;
   isFocused: boolean;
   showDebugHitbox?: boolean;
   floatDelay?: number;
-  mysteryMode?: boolean; // Hide role information
 }
 
 export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
-  player,
-  isHit,
+  color,
   isFocused,
   showDebugHitbox = false,
   floatDelay = 0,
-  mysteryMode = true
 }, ref) => {
-
-  // Generate random display number for mystery mode
-  const mysteryNumber = React.useMemo(() => Math.floor(Math.random() * 99) + 1, []);
-
   return (
     <div
       ref={ref}
       className={`
         relative flex flex-col items-center justify-end transition-all duration-300 origin-center
-        ${isHit ? 'animate-explode-pop' : 'animate-float-bob'}
-        ${isFocused && !isHit ? 'scale-125 z-40 brightness-125' : 'scale-100'}
+        animate-float-bob
+        ${isFocused ? 'scale-125 z-40 brightness-125' : 'scale-100'}
       `}
       style={{
         animationDelay: `${floatDelay}s`,
       }}
     >
       {/* Selection Arrow indicator over head */}
-      {isFocused && !isHit && (
+      {isFocused && (
         <div className="absolute -top-12 animate-bounce text-neon-blue z-50">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 24L0 0H24L12 24Z" />
@@ -44,20 +36,16 @@ export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
         </div>
       )}
 
-      {/* Name Tag - Mystery Mode shows "?" */}
+      {/* 이름표. 맞히기 전에는 카드를 숨긴다 */}
       <div className={`
         mb-2 px-3 py-1 rounded-sm text-xs font-black tracking-widest uppercase
         transition-colors duration-300
         ${isFocused ? 'bg-neon-blue text-black shadow-[0_0_10px_#00f3ff]' : 'bg-black/60 text-white/70 backdrop-blur-sm'}
       `}>
-        {mysteryMode ? (
-          <span className="flex items-center gap-1">
-            <HelpCircle size={12} />
-            ???
-          </span>
-        ) : (
-          player.shortRole || player.name
-        )}
+        <span className="flex items-center gap-1">
+          <HelpCircle size={12} />
+          ???
+        </span>
       </div>
 
       {/* Jersey Body */}
@@ -70,7 +58,7 @@ export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
         <Shirt
           size={110}
           className={`
-            ${player.color.replace('bg-', 'text-')} 
+            ${color.replace('bg-', 'text-')} 
             fill-current drop-shadow-2xl
             transition-all duration-300
           `}
@@ -80,9 +68,8 @@ export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
           strokeWidth={1}
         />
 
-        {/* Number - Mystery Mode shows random number */}
         <span className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-white/90 font-display text-3xl font-bold tracking-tighter" style={{ textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
-          {mysteryMode ? '?' : player.number}
+          ?
         </span>
       </div>
 
@@ -92,12 +79,10 @@ export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
       )}
 
       {/* Realistic Ground Shadow */}
-      {!isHit && (
-        <div className={`
-            h-3 bg-black/80 rounded-[100%] blur-sm mt-[-5px] transition-all duration-300
-            ${isFocused ? 'w-24 opacity-80' : 'w-20 opacity-50'}
-        `} />
-      )}
+      <div className={`
+          h-3 bg-black/80 rounded-[100%] blur-sm mt-[-5px] transition-all duration-300
+          ${isFocused ? 'w-24 opacity-80' : 'w-20 opacity-50'}
+      `} />
     </div>
   );
 });
