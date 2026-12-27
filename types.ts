@@ -8,7 +8,3 @@ export interface Player {
   customRole?: string; // For extra players to choose their role
   customMission?: string; // For custom mission text
 }
-
-export interface SoundEffect {
-  play: () => void;
-}
