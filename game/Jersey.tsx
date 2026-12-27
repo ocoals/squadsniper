@@ -2,7 +2,7 @@ import React, { forwardRef } from 'react';
 import { Shirt, HelpCircle } from 'lucide-react';
 
 interface JerseyProps {
-  /** 'bg-red-500' 같은 배경색 클래스 */
+  /** 'text-red-500' 같은 글자색 클래스 */
   color: string;
   isFocused: boolean;
   showDebugHitbox?: boolean;
@@ -58,7 +58,7 @@ export const Jersey = forwardRef<HTMLDivElement, JerseyProps>(({
         <Shirt
           size={110}
           className={`
-            ${color.replace('bg-', 'text-')} 
+            ${color}
             fill-current drop-shadow-2xl
             transition-all duration-300
           `}

@@ -23,6 +23,7 @@
 - **히트 판정은 DOM 기준이다**: 유니폼과 조준점의 `getBoundingClientRect()`를 비교하므로, 감싸는 요소나 크기를 바꾸면 판정도 바뀐다.
 - **속도는 시간 기준이다**: `game/motion.ts`의 속도에 지난 시간을 곱해 60Hz와 120Hz에서 같은 거리를 움직인다. 새 움직임도 같은 방식으로 만든다.
 - **키 입력은 `e.code`로 구분한다**: `e.key`를 쓰면 한글 입력 상태에서 WASD가 동작하지 않는다.
-- **Tailwind는 CDN으로 불러온다**: 테마와 애니메이션 설정은 `index.html`의 `tailwind.config`에 있다.
+- **Tailwind는 v3이고 빌드할 때 CSS를 만든다**: 테마와 애니메이션 설정은 `tailwind.config.ts`에 있다. 화면 코드를 둘 폴더를 새로 만들면 `content`에 추가하고, 클래스 이름은 조각을 이어 붙이지 않고 통째로 쓴다. 아니면 스타일이 빠진다.
+- **언어는 주소의 `?lang`이 먼저다**: 없거나 `ko`, `en`이 아니면 브라우저에 저장된 언어를 쓴다. 화면에서 언어를 바꾸면 주소의 값도 바꾼다.
 - **SEO 문구는 여러 곳에 있다**: 제목과 설명은 `index.html`과 `App.tsx`의 `META_DATA`, 미션은 `index.html`의 JSON-LD와 `content/cards.ts`의 `POSITION_MISSIONS`에 있다. 함께 고친다.
 - **사이트 주소도 여러 곳에 있다**: `index.html`, `public/`, `utils/share.ts`를 함께 고친다.
