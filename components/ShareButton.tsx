@@ -18,7 +18,7 @@ import {
 interface ShareButtonProps {
   assignedPlayers: Player[];
   language: Language;
-  resultElementRef?: RefObject<HTMLElement>;
+  resultElementRef?: RefObject<HTMLElement | null>;
 }
 
 export const ShareButton: React.FC<ShareButtonProps> = ({

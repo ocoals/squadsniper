@@ -72,7 +72,7 @@ npm run preview
 - **CAM** (Attacking Midfielder) - 공격형 미드필더
 - **MGR** (Manager) - 감독
 
-### 추가 역할 (13개)
+### 추가 역할 (14개)
 SUB1~3 (교체 선수), RES (예비), MED (의무), KIT (장비), VAR (심판), H2O (물), ASST (코치), SCT (스카우트), PHYS (피지컬 코치), ANL (분석가), GKC (골키퍼 코치), FAN (팬)
 
 ## 🛠 기술 스택

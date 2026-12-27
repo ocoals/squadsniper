@@ -323,7 +323,7 @@ export const TRANSLATIONS = {
       missionsDesc: 'Each position comes with specialized missions to make the match more competitive and fun.',
       faqTitle: 'Frequently Asked Questions',
       faq1Q: 'What is SQUAD SNIPER?',
-      faq1A: 'SQUAD SNIPER is a professional-grade football squad drafting utility. It automates role assignments with a skill-based mini-game.',
+      faq1A: 'SQUAD SNIPER is a professional-grade football squad drafting utility. It hides shuffled positions inside jerseys and assigns the one you hit.',
       faq2Q: 'Is it free to use?',
       faq2A: 'Yes, SQUAD SNIPER is completely free for all enthusiasts. We provide premium features without any subscription barrier.',
       faq3Q: 'How many players are supported?',

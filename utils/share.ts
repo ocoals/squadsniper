@@ -2,6 +2,9 @@ import { Player } from '../types';
 import { Language, ROLE_MISSIONS } from '../constants';
 import html2canvas from 'html2canvas';
 
+const SITE_URL = 'https://squadsniper.vercel.app';
+const IMAGE_FILE_NAME = 'squad-sniper-result.png';
+
 /**
  * Web Share API 지원 여부 확인
  */
@@ -55,8 +58,8 @@ export const generateShareText = (
 
   // CTA
   const cta = isKorean
-    ? '\n\n당신의 팀도 공정하게 포지션 배정해보세요!\n👉 https://squadsniper.vercel.app'
-    : '\n\nDraft your team fairly with SQUAD SNIPER!\n👉 https://squadsniper.vercel.app';
+    ? '\n\n당신의 팀도 공정하게 포지션 배정해보세요!\n👉 ' + SITE_URL
+    : '\n\nDraft your team fairly with SQUAD SNIPER!\n👉 ' + SITE_URL;
 
   // 해시태그
   const hashtags = isKorean
@@ -88,7 +91,7 @@ export const shareViaWebAPI = async (
     await navigator.share({
       title: 'SQUAD SNIPER',
       text: shareText,
-      url: 'https://squadsniper.vercel.app',
+      url: SITE_URL,
     });
     return true;
   } catch (error) {
@@ -117,7 +120,7 @@ export const shareViaTwitter = (
  * Facebook 공유
  */
 export const shareViaFacebook = (): void => {
-  const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://squadsniper.vercel.app')}`;
+  const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SITE_URL)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
@@ -181,7 +184,7 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
  * 링크 복사
  */
 export const copyLink = async (): Promise<boolean> => {
-  return copyToClipboard('https://squadsniper.vercel.app');
+  return copyToClipboard(SITE_URL);
 };
 
 /**
@@ -205,7 +208,7 @@ export const captureElementAsImage = async (
     // 워터마크 추가
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const watermarkText = 'squadsniper.vercel.app';
+      const watermarkText = SITE_URL.replace('https://', '');
       const fontSize = Math.max(16, canvas.width / 40);
       ctx.font = `bold ${fontSize}px sans-serif`;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
@@ -223,6 +226,17 @@ export const captureElementAsImage = async (
     console.error('Image capture error:', error);
     return null;
   }
+};
+
+const downloadBlob = (blob: Blob): void => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = IMAGE_FILE_NAME;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 };
 
 /**
@@ -243,7 +257,7 @@ export const shareAsImage = async (
 
   // Web Share API 지원 확인
   if (navigator.share && navigator.canShare) {
-    const file = new File([blob], 'squad-sniper-result.png', { type: 'image/png' });
+    const file = new File([blob], IMAGE_FILE_NAME, { type: 'image/png' });
     const shareData = {
       files: [file],
       title: 'SQUAD SNIPER',
@@ -270,14 +284,7 @@ export const shareAsImage = async (
   }
 
   // 폴백: 이미지 다운로드
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'squad-sniper-result.png';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob);
 
   return {
     success: true,
@@ -301,14 +308,7 @@ export const downloadAsImage = async (
     return { success: false, message };
   }
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'squad-sniper-result.png';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob);
 
   return {
     success: true,
