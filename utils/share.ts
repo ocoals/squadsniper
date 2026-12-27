@@ -201,13 +201,22 @@ export const captureElementAsImage = async (
       scale: 2, // 고해상도
       logging: false,
       useCORS: true,
+      // 움직이는 도중의 위치로 찍혀 위쪽이 잘리지 않게 한다
+      onclone: (_document, clonedElement) => {
+        clonedElement.querySelectorAll<HTMLElement>('.animate-bounce').forEach(el => {
+          el.style.animation = 'none';
+        });
+      },
     });
 
     // 워터마크 추가
     const ctx = canvas.getContext('2d');
     if (ctx) {
+      // html2canvas가 걸어 둔 배율을 풀어야 캔버스 크기 기준 좌표가 맞는다
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       const watermarkText = SITE_URL.replace('https://', '');
-      const fontSize = Math.max(16, canvas.width / 40);
+      // 카드 아래 여백(64px)을 넘으면 카드와 겹친다
+      const fontSize = Math.min(24, Math.max(16, canvas.width / 40));
       ctx.font = `bold ${fontSize}px sans-serif`;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
       ctx.textAlign = 'center';
