@@ -23,7 +23,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({ assignments, languag
       <div className="w-full text-center">
         {/* 이미지로 저장할 영역 */}
         <div ref={captureAreaRef} className="inline-block">
-          <Trophy className="w-16 h-16 md:w-24 md:h-24 text-yellow-400 mx-auto mb-6 animate-bounce" />
+          {/* 아이콘에 여백을 직접 주면 html2canvas가 그 여백까지 옮겨 저장 이미지에서 아이콘이 사라진다 */}
+          <div className="w-16 h-16 md:w-24 md:h-24 mx-auto mb-6 animate-bounce">
+            <Trophy className="w-full h-full text-yellow-400" />
+          </div>
           <h1 className="text-4xl md:text-6xl font-display text-white mb-4">{t.squadComplete}</h1>
           <p className="text-gray-400 mb-8">{assignments.length} {t.rolesAssigned}</p>
 
