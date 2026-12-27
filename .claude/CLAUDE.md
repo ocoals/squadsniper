@@ -41,14 +41,14 @@ npm run preview
 
 ```
 App.tsx (최상위)
-├── SetupScreen.tsx        # 선수 입력 및 설정 화면
+├── components/SetupScreen.tsx  # 선수 입력 및 설정 화면
 │   └── 선수 추가/삭제, 커스텀 미션, 언어 전환
-└── GameInterface.tsx      # 게임 플레이 메인 로직
-    └── Jersey.tsx         # 개별 유니폼 컴포넌트
+├── screens/GameScreen.tsx    # 게임 화면. draft/의 규칙과 game/의 조각을 연결
+└── screens/ResultScreen.tsx  # 결과 화면
 ```
 
 #### App.tsx
-- 전역 상태 관리: `mode` ('setup' | 'game'), `players`, `language`
+- 전역 상태 관리: `mode` ('setup' | 'game' | 'result'), `players`, `language`
 - 언어 변경 시 메타 태그 동적 업데이트 (SEO 최적화)
 
 #### SetupScreen.tsx
@@ -56,14 +56,20 @@ App.tsx (최상위)
 - 커스텀 역할/미션 설정 (12명 초과 선수용)
 - 다국어 UI 제공
 
-#### GameInterface.tsx (핵심 게임 로직)
-- `requestAnimationFrame` 기반 게임 루프
-- WASD/방향키 조준, Shift 정밀 모드, 스페이스/Enter 슈팅
-- 10초 타이머 (자동 슈팅)
+#### screens/GameScreen.tsx (핵심 게임 로직)
+- 발사, 카드 공개, 다음 차례 진행. 뽑기 규칙은 `draft/draft.ts`의 순수 함수를 쓴다
+- 튜토리얼이 열려 있으면 조준, 발사, 타이머, 유니폼이 모두 멈춘다
 - 히트 판정: `useRef`로 DOM bounding rect 직접 계산
 - 마지막 선수는 자동 할당
 
-#### Jersey.tsx
+#### game/
+- `motion.ts`: 조준점과 유니폼의 움직임. 속도는 60fps 한 프레임 기준이고, 지난 시간만큼 곱해 주사율과 무관하게 만든다
+- `useFrameLoop.ts`: `requestAnimationFrame` 루프
+- `useShotClock.ts`: 10초 타이머 (끝나면 랜덤 배정)
+- `keyboard.ts`: WASD/방향키 조준, Shift 정밀 모드, 스페이스/Enter 슈팅. 한글 상태에서도 되도록 `e.key` 대신 `e.code`를 쓴다
+- `Hud`, `Scope`, `Controls`, `Joystick`, `Jersey`, `Tutorial`, `CardReveal`: 화면 조각
+
+#### game/Jersey.tsx
 - 미스터리 모드: 역할 숨김 (색상 셔플)
 - 포커스 시 스케일/글로우 효과
 - 디버그 히트박스 시각화 옵션
@@ -111,7 +117,7 @@ App.tsx (최상위)
 
 ### 게임 설정 변경
 - `constants.ts`의 `SHOT_CLOCK_SECONDS` 수정 (타이머 시간)
-- `GameInterface.tsx`의 움직임 속도, 히트박스 크기 등 조정
+- `game/motion.ts`의 움직임 속도 조정
 
 ## 주요 기능 흐름
 
@@ -120,14 +126,14 @@ App.tsx (최상위)
    - 12명 초과 시 추가 역할 선택 가능
    - 커스텀 미션 입력 (선택)
 
-2. **게임 단계** (GameInterface)
+2. **게임 단계** (GameScreen)
    - 화면에 무작위 위치로 움직이는 유니폼 표시
    - 스코프로 조준 → 슈팅 → 히트 판정
    - 역할 할당 후 다음 선수로 진행
    - 10초 타이머 (자동 슈팅)
    - 마지막 선수는 자동 할당
 
-3. **결과 화면**
+3. **결과 화면** (ResultScreen)
    - 전체 드래프트 결과 표시
    - 선수별 역할, 미션 표시
    - "다시 하기" 버튼으로 설정 화면 복귀
@@ -135,7 +141,7 @@ App.tsx (최상위)
 ## 디버깅
 
 ### 히트박스 시각화
-- `Jersey.tsx`에서 `showDebugHitbox={true}` prop 전달
+- `screens/GameScreen.tsx`의 `DEBUG_HITBOX`를 `true`로 변경
 
 ### 콘솔 로그
 - 게임 이벤트는 `console.log` 대신 UI로 피드백
@@ -144,7 +150,7 @@ App.tsx (최상위)
 ## 주의사항
 
 - **히트 판정 로직**: `useRef`로 DOM 요소의 `getBoundingClientRect()` 직접 계산하므로 컴포넌트 구조 변경 시 주의
-- **requestAnimationFrame**: 게임 루프는 60fps 기준이므로 무거운 연산은 루프 밖에서 처리
+- **requestAnimationFrame**: 무거운 연산은 게임 루프 밖에서 처리
 - **Web Audio API**: iOS Safari는 사용자 인터랙션 후에만 음성 재생 가능 (자동 재생 불가)
 - **무제한 선수**: 12명 초과 시 `EXTRA_ROLE_DEFINITIONS`에서 순차 할당, 모두 소진 시 에러 발생 (현재 최대 25명)
 

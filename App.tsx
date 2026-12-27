@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { GameInterface } from './components/GameInterface';
 import { SetupScreen } from './components/SetupScreen';
+import { GameScreen } from './screens/GameScreen';
+import { ResultScreen } from './screens/ResultScreen';
+import { Card } from './draft/draft';
 import { Player } from './types';
 import { INITIAL_PLAYERS, Language } from './constants';
 
@@ -23,7 +25,8 @@ const META_DATA = {
 };
 
 const App: React.FC = () => {
-  const [mode, setMode] = useState<'setup' | 'game'>('setup');
+  const [mode, setMode] = useState<'setup' | 'game' | 'result'>('setup');
+  const [drawnCards, setDrawnCards] = useState<Card[]>([]);
   const [players, setPlayers] = useState<Player[]>(INITIAL_PLAYERS);
   const [language, setLanguage] = useState<Language>('en');
 
@@ -76,7 +79,7 @@ const App: React.FC = () => {
 
   return (
     <div className="relative w-full">
-      {mode === 'setup' ? (
+      {mode === 'setup' && (
         <SetupScreen
           players={players}
           onPlayersChange={setPlayers}
@@ -84,13 +87,20 @@ const App: React.FC = () => {
           language={language}
           onLanguageChange={setLanguage}
         />
-      ) : (
-        <GameInterface
+      )}
+      {mode === 'game' && (
+        <GameScreen
           players={players}
-          onBack={() => setMode('setup')}
           language={language}
-          onLanguageChange={setLanguage}
+          onBack={() => setMode('setup')}
+          onComplete={cards => {
+            setDrawnCards(cards);
+            setMode('result');
+          }}
         />
+      )}
+      {mode === 'result' && (
+        <ResultScreen cards={drawnCards} language={language} onBack={() => setMode('setup')} />
       )}
     </div>
   );
