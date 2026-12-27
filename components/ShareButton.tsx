@@ -1,7 +1,7 @@
 import React, { useState, RefObject } from 'react';
 import { Share2, X, Image as ImageIcon, Download } from 'lucide-react';
-import { Player } from '../types';
-import { Language, getTranslation } from '../constants';
+import { Language, getTranslation } from '../content/translations';
+import { Assignment } from '../draft/draft';
 import {
   isWebShareSupported,
   shareViaWebAPI,
@@ -16,13 +16,13 @@ import {
 } from '../utils/share';
 
 interface ShareButtonProps {
-  assignedPlayers: Player[];
+  assignments: Assignment[];
   language: Language;
-  resultElementRef?: RefObject<HTMLElement>;
+  resultElementRef?: RefObject<HTMLElement | null>;
 }
 
 export const ShareButton: React.FC<ShareButtonProps> = ({
-  assignedPlayers,
+  assignments,
   language,
   resultElementRef,
 }) => {
@@ -41,7 +41,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
   const handleShare = async () => {
     // Web Share API 지원 브라우저: 즉시 네이티브 공유
     if (isWebShareSupported()) {
-      const success = await shareViaWebAPI(assignedPlayers, language);
+      const success = await shareViaWebAPI(assignments, language);
       if (!success) {
         // 사용자가 취소했거나 에러 발생 → 모달 표시
         setShowModal(true);
@@ -54,7 +54,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
 
   // 텍스트 복사
   const handleCopyText = async () => {
-    const shareText = generateShareText(assignedPlayers, language, 'full');
+    const shareText = generateShareText(assignments, language, 'full');
     const success = await copyToClipboard(shareText);
     showToast(success ? t.copied : t.copyFailed);
   };
@@ -67,7 +67,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
 
   // Twitter 공유
   const handleTwitter = () => {
-    shareViaTwitter(assignedPlayers, language);
+    shareViaTwitter(assignments, language);
     setShowModal(false);
   };
 
@@ -79,7 +79,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
 
   // Instagram 공유
   const handleInstagram = async () => {
-    const result = await shareViaInstagram(assignedPlayers, language);
+    const result = await shareViaInstagram(assignments, language);
     showToast(result.message);
     setShowModal(false);
   };

@@ -1,6 +1,10 @@
-import { Player } from '../types';
-import { Language, ROLE_MISSIONS } from '../constants';
+import { Language } from '../content/translations';
+import { getCardLabel, getMission } from '../draft/deck';
+import { Assignment } from '../draft/draft';
 import html2canvas from 'html2canvas';
+
+const SITE_URL = 'https://squadsniper.vercel.app';
+const IMAGE_FILE_NAME = 'squad-sniper-result.png';
 
 /**
  * Web Share API 지원 여부 확인
@@ -11,12 +15,12 @@ export const isWebShareSupported = (): boolean => {
 
 /**
  * 공유 텍스트 생성
- * @param assignedPlayers 배정된 선수 목록
+ * @param assignments 뽑힌 순서대로 쌓인 결과
  * @param language 언어 ('ko' | 'en')
  * @param format 포맷 ('full' | 'short')
  */
 export const generateShareText = (
-  assignedPlayers: Player[],
+  assignments: Assignment[],
   language: Language,
   format: 'full' | 'short' = 'full'
 ): string => {
@@ -29,34 +33,31 @@ export const generateShareText = (
 
   // 주요 포지션 (ST, GK, CM, CAM, LW, RW 우선)
   const priorityRoles = ['ST', 'GK', 'CM', 'CAM', 'LW', 'RW'];
-  const topPlayers = assignedPlayers
-    .filter(p => priorityRoles.includes(p.shortRole || ''))
+  const topAssignments = assignments
+    .filter(a => priorityRoles.includes(a.card.position))
     .slice(0, 3);
 
   // 상위 3개 포지션이 없으면 앞에서 3개 선택
-  const displayPlayers = topPlayers.length >= 3
-    ? topPlayers
-    : assignedPlayers.slice(0, 3);
+  const displayAssignments = topAssignments.length >= 3
+    ? topAssignments
+    : assignments.slice(0, 3);
 
   // 포지션 목록
   const positionsTitle = isKorean ? '\n🔥 주요 포지션\n' : '\n🔥 Key Positions\n';
-  const positionsList = displayPlayers
-    .map(player => {
-      const role = player.shortRole || player.role;
-      const mission = player.customMission || ROLE_MISSIONS[role]?.[language] || '';
-      return `${role}: ${player.name} - ${mission}`;
-    })
+  const positionsList = displayAssignments
+    .map(({ card, participant }) =>
+      `${participant ? `${participant} → ` : ''}${getCardLabel(card)} - ${getMission(card, language)}`)
     .join('\n');
 
   // 총 선수 수
   const totalText = isKorean
-    ? `\n\n총 ${assignedPlayers.length}명의 선수 배정됨!`
-    : `\n\n${assignedPlayers.length} players assigned!`;
+    ? `\n\n총 ${assignments.length}명의 선수 배정됨!`
+    : `\n\n${assignments.length} players assigned!`;
 
   // CTA
   const cta = isKorean
-    ? '\n\n당신의 팀도 공정하게 포지션 배정해보세요!\n👉 https://squadsniper.vercel.app'
-    : '\n\nDraft your team fairly with SQUAD SNIPER!\n👉 https://squadsniper.vercel.app';
+    ? '\n\n당신의 팀도 공정하게 포지션 배정해보세요!\n👉 ' + SITE_URL
+    : '\n\nDraft your team fairly with SQUAD SNIPER!\n👉 ' + SITE_URL;
 
   // 해시태그
   const hashtags = isKorean
@@ -76,7 +77,7 @@ export const generateShareText = (
  * Web Share API로 공유
  */
 export const shareViaWebAPI = async (
-  assignedPlayers: Player[],
+  assignments: Assignment[],
   language: Language
 ): Promise<boolean> => {
   if (!isWebShareSupported()) {
@@ -84,11 +85,11 @@ export const shareViaWebAPI = async (
   }
 
   try {
-    const shareText = generateShareText(assignedPlayers, language, 'full');
+    const shareText = generateShareText(assignments, language, 'full');
     await navigator.share({
       title: 'SQUAD SNIPER',
       text: shareText,
-      url: 'https://squadsniper.vercel.app',
+      url: SITE_URL,
     });
     return true;
   } catch (error) {
@@ -105,10 +106,10 @@ export const shareViaWebAPI = async (
  * Twitter/X 공유
  */
 export const shareViaTwitter = (
-  assignedPlayers: Player[],
+  assignments: Assignment[],
   language: Language
 ): void => {
-  const shareText = generateShareText(assignedPlayers, language, 'full');
+  const shareText = generateShareText(assignments, language, 'full');
   const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 };
@@ -117,7 +118,7 @@ export const shareViaTwitter = (
  * Facebook 공유
  */
 export const shareViaFacebook = (): void => {
-  const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://squadsniper.vercel.app')}`;
+  const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SITE_URL)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
@@ -125,10 +126,10 @@ export const shareViaFacebook = (): void => {
  * Instagram 공유 (텍스트 복사 + 안내)
  */
 export const shareViaInstagram = async (
-  assignedPlayers: Player[],
+  assignments: Assignment[],
   language: Language
 ): Promise<{ success: boolean; message: string }> => {
-  const shareText = generateShareText(assignedPlayers, language, 'short');
+  const shareText = generateShareText(assignments, language, 'short');
   const copied = await copyToClipboard(shareText);
 
   const message = language === 'ko'
@@ -181,7 +182,7 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
  * 링크 복사
  */
 export const copyLink = async (): Promise<boolean> => {
-  return copyToClipboard('https://squadsniper.vercel.app');
+  return copyToClipboard(SITE_URL);
 };
 
 /**
@@ -200,13 +201,22 @@ export const captureElementAsImage = async (
       scale: 2, // 고해상도
       logging: false,
       useCORS: true,
+      // 움직이는 도중의 위치로 찍혀 위쪽이 잘리지 않게 한다
+      onclone: (_document, clonedElement) => {
+        clonedElement.querySelectorAll<HTMLElement>('.animate-bounce').forEach(el => {
+          el.style.animation = 'none';
+        });
+      },
     });
 
     // 워터마크 추가
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const watermarkText = 'squadsniper.vercel.app';
-      const fontSize = Math.max(16, canvas.width / 40);
+      // html2canvas가 걸어 둔 배율을 풀어야 캔버스 크기 기준 좌표가 맞는다
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const watermarkText = SITE_URL.replace('https://', '');
+      // 카드 아래 여백(64px)을 넘으면 카드와 겹친다
+      const fontSize = Math.min(24, Math.max(16, canvas.width / 40));
       ctx.font = `bold ${fontSize}px sans-serif`;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
       ctx.textAlign = 'center';
@@ -223,6 +233,17 @@ export const captureElementAsImage = async (
     console.error('Image capture error:', error);
     return null;
   }
+};
+
+const downloadBlob = (blob: Blob): void => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = IMAGE_FILE_NAME;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 };
 
 /**
@@ -243,7 +264,7 @@ export const shareAsImage = async (
 
   // Web Share API 지원 확인
   if (navigator.share && navigator.canShare) {
-    const file = new File([blob], 'squad-sniper-result.png', { type: 'image/png' });
+    const file = new File([blob], IMAGE_FILE_NAME, { type: 'image/png' });
     const shareData = {
       files: [file],
       title: 'SQUAD SNIPER',
@@ -270,14 +291,7 @@ export const shareAsImage = async (
   }
 
   // 폴백: 이미지 다운로드
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'squad-sniper-result.png';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob);
 
   return {
     success: true,
@@ -301,14 +315,7 @@ export const downloadAsImage = async (
     return { success: false, message };
   }
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'squad-sniper-result.png';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob);
 
   return {
     success: true,
