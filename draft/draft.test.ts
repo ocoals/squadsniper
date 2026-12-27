@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_PLAYERS } from '../constants';
-import { Player } from '../types';
-import { createDeck, drawCard, drawLastCard, Draft, pickRandomCard, startDraft } from './draft';
+import { recommendDeck } from './deck';
+import {
+  drawCard, drawLastCard, Draft, getAssignments, getCurrentParticipant, pickRandomCard, startDraft,
+} from './draft';
 
-// 설정 화면과 같이 13번째부터는 기본 역할이 모두 SUB1이다.
-const makePlayers = (count: number): Player[] =>
-  Array.from({ length: count }, (_, i) => ({
-    id: `p${i}`,
-    name: `Player ${i}`,
-    role: '',
-    number: 0,
-    color: '',
-    customRole: i >= 12 ? 'SUB1' : undefined,
-  }));
+const makeDeck = (count: number) => recommendDeck('soccer11', count);
 
 const playToEnd = (start: Draft): Draft => {
   let draft = start;
@@ -23,21 +15,9 @@ const playToEnd = (start: Draft): Draft => {
   return draft;
 };
 
-describe('createDeck', () => {
-  it('기본 카드의 이름과 포지션을 묶는다', () => {
-    const deck = createDeck(INITIAL_PLAYERS);
-    const messi = deck.find(c => c.player.name === 'Messi');
-    expect(messi?.role.shortName).toBe('RW');
-  });
-
-  it('12명보다 적어도 카드 수는 인원수와 같다', () => {
-    expect(createDeck(makePlayers(5))).toHaveLength(5);
-  });
-});
-
 describe('startDraft', () => {
   it('카드 순서를 섞는다', () => {
-    const deck = createDeck(INITIAL_PLAYERS);
+    const deck = makeDeck(12);
     const firstCards = new Set(
       Array.from({ length: 200 }, () => startDraft(deck).remaining[0].id),
     );
@@ -47,7 +27,7 @@ describe('startDraft', () => {
 
 describe('drawCard', () => {
   it('고른 카드를 그대로 뽑는다', () => {
-    const draft = startDraft(createDeck(makePlayers(12)));
+    const draft = startDraft(makeDeck(12));
     const target = draft.remaining[7];
     const next = drawCard(draft, target.id);
     expect(next.drawn).toEqual([target]);
@@ -55,14 +35,13 @@ describe('drawCard', () => {
   });
 
   it('포지션이 같은 다른 카드는 남긴다', () => {
-    const draft = startDraft(createDeck(makePlayers(15)));
-    const sub = draft.remaining.find(c => c.role.shortName === 'SUB1')!;
-    const next = drawCard(draft, sub.id);
-    expect(next.remaining.filter(c => c.role.shortName === 'SUB1')).toHaveLength(2);
+    const draft = startDraft(makeDeck(15).map(card => ({ ...card, position: 'ST' })));
+    const next = drawCard(draft, draft.remaining[0].id);
+    expect(next.remaining).toHaveLength(14);
   });
 
   it('이미 뽑힌 카드는 다시 뽑히지 않는다', () => {
-    const draft = startDraft(createDeck(makePlayers(3)));
+    const draft = startDraft(makeDeck(3));
     const next = drawCard(draft, draft.remaining[0].id);
     expect(drawCard(next, draft.remaining[0].id)).toBe(next);
   });
@@ -70,8 +49,36 @@ describe('drawCard', () => {
 
 describe('drawLastCard', () => {
   it('두 장 이상 남으면 아무것도 하지 않는다', () => {
-    const draft = startDraft(createDeck(makePlayers(2)));
+    const draft = startDraft(makeDeck(2));
     expect(drawLastCard(draft)).toBe(draft);
+  });
+});
+
+describe('참가자', () => {
+  const names = ['철수', '영희', '민수', '민수'];
+
+  it('순서를 섞는다', () => {
+    const first = new Set(Array.from({ length: 200 }, () => getCurrentParticipant(startDraft(makeDeck(4), names))));
+    expect(first).toEqual(new Set(names));
+  });
+
+  it('쏠 차례였던 참가자가 그 카드를 받는다', () => {
+    let draft = startDraft(makeDeck(4), names);
+    const shooters: (string | undefined)[] = [];
+    while (draft.remaining.length > 0) {
+      shooters.push(getCurrentParticipant(draft));
+      draft = drawCard(draft, pickRandomCard(draft)!.id);
+    }
+    const assignments = getAssignments(draft);
+    expect(assignments.map(a => a.participant)).toEqual(shooters);
+    expect([...shooters].sort()).toEqual([...names].sort());
+    expect(assignments.map(a => a.card)).toEqual(draft.drawn);
+  });
+
+  it('이름이 없으면 카드만 남는다', () => {
+    const { participant, card } = getAssignments(playToEnd(startDraft(makeDeck(2))))[0];
+    expect(participant).toBeUndefined();
+    expect(card).toBeDefined();
   });
 });
 
@@ -79,7 +86,7 @@ describe('전체 드래프트', () => {
   it.each(Array.from({ length: 29 }, (_, i) => i + 2))(
     '%i명: 모든 카드가 정확히 한 번씩 배정된다',
     count => {
-      const deck = createDeck(makePlayers(count));
+      const deck = makeDeck(count);
       for (let run = 0; run < 50; run++) {
         const { drawn } = playToEnd(startDraft(deck));
         expect(drawn.map(c => c.id).sort()).toEqual(deck.map(c => c.id).sort());

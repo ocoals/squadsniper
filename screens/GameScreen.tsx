@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { COLORS, Language, TRANSLATIONS } from '../constants';
-import { Card, createDeck, drawCard, drawLastCard, pickRandomCard, startDraft } from '../draft/draft';
+import { COLORS } from '../constants';
+import { Language, TRANSLATIONS } from '../content/translations';
+import { Card } from '../draft/deck';
+import {
+  Assignment, drawCard, drawLastCard, getAssignments, getCurrentParticipant, pickRandomCard, startDraft,
+} from '../draft/draft';
 import { CardReveal } from '../game/CardReveal';
 import { Controls } from '../game/Controls';
 import { Hud } from '../game/Hud';
@@ -12,24 +16,25 @@ import { Scope } from '../game/Scope';
 import { Tutorial } from '../game/Tutorial';
 import { useFrameLoop } from '../game/useFrameLoop';
 import { useShotClock } from '../game/useShotClock';
-import { Player } from '../types';
 import { playBeep, shuffleArray, SoundType } from '../utils/audio';
 
 interface GameScreenProps {
-  players: Player[];
+  deck: Card[];
+  /** 쏠 사람의 이름. 입력하지 않았으면 비어 있다 */
+  participants: string[];
   language: Language;
   onBack: () => void;
   /** 모든 카드가 배정되면 뽑힌 순서대로 넘긴다 */
-  onComplete: (cards: Card[]) => void;
+  onComplete: (assignments: Assignment[]) => void;
 }
 
 const DEBUG_HITBOX = false;
 
-export const GameScreen: React.FC<GameScreenProps> = ({ players, language, onBack, onComplete }) => {
+export const GameScreen: React.FC<GameScreenProps> = ({ deck, participants, language, onBack, onComplete }) => {
   // 색으로 포지션을 짐작할 수 없게 섞는다
   const shuffledColors = useMemo(() => shuffleArray(COLORS), []);
 
-  const [draft, setDraft] = useState(() => startDraft(createDeck(players)));
+  const [draft, setDraft] = useState(() => startDraft(deck, participants));
   const { remaining } = draft;
 
   const [showTutorial, setShowTutorial] = useState(true);
@@ -160,7 +165,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({ players, language, onBac
   const handleNext = () => {
     const next = drawLastCard(draft);
     if (next.remaining.length === 0) {
-      onComplete(next.drawn);
+      onComplete(getAssignments(next));
       return;
     }
     setRevealedCard(null);
@@ -187,6 +192,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({ players, language, onBac
 
       <Hud
         remainingCount={remaining.length}
+        participant={revealedCard ? undefined : getCurrentParticipant(draft)}
         timeLeft={revealedCard ? null : timeLeft}
         soundEnabled={soundEnabled}
         language={language}
@@ -207,12 +213,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({ players, language, onBac
                 <div key={card.id} ref={el => { jerseyRefs.current[idx] = el; }} className="absolute transition-transform duration-100"
                   style={{ top: `${target.y}%`, left: `${target.x}%`, transform: 'translate(-50%, -50%)' }}>
                   <Jersey
-                    player={{ id: card.id, name: '???', role: '', number: 0, color: shuffledColors[idx % shuffledColors.length] }}
-                    isHit={false}
+                    color={shuffledColors[idx % shuffledColors.length]}
                     isFocused={targetedIndex === idx}
                     showDebugHitbox={DEBUG_HITBOX}
                     floatDelay={target.floatDelay}
-                    mysteryMode={true}
                   />
                 </div>
               );
@@ -249,6 +253,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({ players, language, onBac
           )}
           <CardReveal
             card={revealedCard}
+            participant={getAssignments(draft).at(-1)?.participant}
+            nextParticipant={getCurrentParticipant(draft)}
             isLastDraw={remaining.length <= 1}
             language={language}
             onNext={handleNext}

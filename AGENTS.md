@@ -12,15 +12,17 @@
 
 - 배정 규칙은 `draft/`에 React 없는 순수 함수로 두고 테스트를 붙인다. 화면은 그 함수를 호출만 한다.
 - 카드는 `id`로 구분한다. 같은 포지션의 카드가 여러 장일 수 있다.
-- 화면 문구는 `constants.ts`의 `TRANSLATIONS`에 한국어와 영어를 함께 넣는다.
-- 새 역할은 `EXTRA_ROLE_DEFINITIONS`와 `ROLE_MISSIONS`에 함께 추가한다.
+- 화면 문구는 `content/translations.ts`의 `TRANSLATIONS`에 한국어와 영어를 함께 넣는다.
+- 새 역할은 `content/cards.ts`의 `EXTRA_POSITIONS`와 `POSITION_MISSIONS`에 함께 추가한다.
+- 설정 항목을 추가하면 `draft/settings.ts`의 `parseSettings`도 고친다. 브라우저에 저장된 값은 예전 버전이거나 깨져 있을 수 있다.
+- 참가자 이름을 보여주는 곳에는 `data-clarity-mask="true"`를 붙여 Clarity 녹화에 남지 않게 한다.
 
 ## 코드만 봐서는 놓치기 쉬운 것
 
-- **순서가 곧 연결이다**: `DEFAULT_NAMES`와 `ROLE_DEFINITIONS`는 같은 인덱스끼리 한 카드가 된다. 게임 화면의 유니폼 ref 순서도 `draft.remaining` 순서와 일치해야 맞힌 카드가 나온다.
+- **순서가 곧 연결이다**: 인원이 적으면 `content/cards.ts`의 `LINEUPS`를 앞에서부터 인원수만큼 쓴다. 게임 화면의 유니폼 ref 순서는 `draft.remaining` 순서와 일치해야 맞힌 카드가 나온다.
 - **히트 판정은 DOM 기준이다**: 유니폼과 조준점의 `getBoundingClientRect()`를 비교하므로, 감싸는 요소나 크기를 바꾸면 판정도 바뀐다.
 - **속도는 시간 기준이다**: `game/motion.ts`의 속도에 지난 시간을 곱해 60Hz와 120Hz에서 같은 거리를 움직인다. 새 움직임도 같은 방식으로 만든다.
 - **키 입력은 `e.code`로 구분한다**: `e.key`를 쓰면 한글 입력 상태에서 WASD가 동작하지 않는다.
 - **Tailwind는 CDN으로 불러온다**: 테마와 애니메이션 설정은 `index.html`의 `tailwind.config`에 있다.
-- **SEO 문구는 여러 곳에 있다**: 제목과 설명은 `index.html`과 `App.tsx`의 `META_DATA`, 미션은 `index.html`의 JSON-LD와 `ROLE_MISSIONS`에 있다. 함께 고친다.
+- **SEO 문구는 여러 곳에 있다**: 제목과 설명은 `index.html`과 `App.tsx`의 `META_DATA`, 미션은 `index.html`의 JSON-LD와 `content/cards.ts`의 `POSITION_MISSIONS`에 있다. 함께 고친다.
 - **사이트 주소도 여러 곳에 있다**: `index.html`, `public/`, `utils/share.ts`를 함께 고친다.

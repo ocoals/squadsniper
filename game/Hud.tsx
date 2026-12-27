@@ -1,12 +1,15 @@
 import React from 'react';
 import { ArrowLeft, BookOpen, Timer, Volume2, VolumeX } from 'lucide-react';
-import { APP_NAME, Language, TRANSLATIONS } from '../constants';
+import { APP_NAME } from '../constants';
+import { Language, TRANSLATIONS } from '../content/translations';
 
 const getTimerColor = (timeLeft: number) =>
   timeLeft <= 3 ? 'text-red-500' : timeLeft <= 5 ? 'text-yellow-400' : 'text-white';
 
 interface HudProps {
   remainingCount: number;
+  /** 이름을 입력하지 않았으면 없다 */
+  participant?: string;
   /** null이면 타이머를 숨긴다 */
   timeLeft: number | null;
   soundEnabled: boolean;
@@ -16,7 +19,7 @@ interface HudProps {
   onBack: () => void;
 }
 
-export const Hud: React.FC<HudProps> = ({ remainingCount, timeLeft, soundEnabled, language, onShowTutorial, onToggleSound, onBack }) => {
+export const Hud: React.FC<HudProps> = ({ remainingCount, participant, timeLeft, soundEnabled, language, onShowTutorial, onToggleSound, onBack }) => {
   const t = TRANSLATIONS[language];
 
   return (
@@ -27,7 +30,13 @@ export const Hud: React.FC<HudProps> = ({ remainingCount, timeLeft, soundEnabled
         </h1>
         <div className="flex items-center gap-3 mt-1 flex-wrap">
           <div className="px-2 py-1 bg-red-500/30 rounded border border-red-500/50 text-red-400 text-xs font-mono">
-            DRAFTING: <span className="text-white font-bold text-lg tracking-widest ml-1">???</span>
+            {participant ? (
+              <span data-clarity-mask="true" className="block max-w-[40vw] md:max-w-xs truncate text-white font-sans font-bold text-lg">
+                {t.turn(participant)}
+              </span>
+            ) : (
+              <>DRAFTING: <span className="text-white font-bold text-lg tracking-widest ml-1">???</span></>
+            )}
           </div>
           <div className="text-gray-500 text-xs font-mono">
             {remainingCount} left
