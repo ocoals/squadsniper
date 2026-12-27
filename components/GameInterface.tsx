@@ -4,8 +4,9 @@ import { Jersey } from './Jersey';
 import { ShareButton } from './ShareButton';
 import { Volume2, VolumeX, ArrowLeft, Target, Gamepad2, Crosshair, Timer, AlertTriangle, Trophy, CheckCircle, Zap, Globe, BookOpen, X } from 'lucide-react';
 import { Joystick } from './Joystick';
-import { SHOT_CLOCK_SECONDS, APP_NAME, generateRolesForPlayerCount, ROLE_MISSIONS, COLORS, Language, TRANSLATIONS } from '../constants';
+import { SHOT_CLOCK_SECONDS, APP_NAME, ROLE_MISSIONS, COLORS, Language, TRANSLATIONS } from '../constants';
 import { playBeep, shuffleArray } from '../utils/audio';
+import { Card, createDeck, drawCard, drawLastCard, pickRandomCard, startDraft } from '../draft/draft';
 
 interface GameInterfaceProps {
   players: Player[];
@@ -22,18 +23,6 @@ interface TargetState {
   floatDelay: number;
 }
 
-interface RoleDefinition {
-  shortName: string;
-  fullName: string;
-  number: number;
-  color: string;
-}
-
-interface AssignedPlayer {
-  player: Player;
-  role: RoleDefinition;
-}
-
 const DEBUG_HITBOX = false;
 const SCOPE_SPEED_NORMAL = 0.9;
 const SCOPE_SPEED_PRECISION = 0.45;
@@ -41,9 +30,6 @@ const TARGET_SPEED_MIN = 0.08;
 const TARGET_SPEED_MAX = 0.18;
 
 export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, language, onLanguageChange }) => {
-  // Generate roles dynamically based on player count and custom roles
-  const initialRoles = useMemo(() => generateRolesForPlayerCount(players.length, players), [players]);
-
   // Randomize jersey colors so position can't be guessed
   const shuffledColors = useMemo(() => shuffleArray([...COLORS]), []);
 
@@ -55,14 +41,8 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
   const fontClass = language === 'ko' ? "font-['Noto_Sans_KR']" : 'font-sans';
 
   // Game state
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [availableRoles, setAvailableRoles] = useState<RoleDefinition[]>(initialRoles);
-  const [assignedPlayers, setAssignedPlayers] = useState<AssignedPlayer[]>([]);
-  const [isComplete, setIsComplete] = useState(false);
-
-  // Shuffle player order so they don't appear sequentially by number (e.g. 1 -> 2 -> 3...)
-  // But each player still keeps their predetermined role based on their original index
-  const shuffledIndices = useMemo(() => shuffleArray(Array.from({ length: players.length }, (_, i) => i)), [players.length]);
+  const [draft, setDraft] = useState(() => startDraft(createDeck(players)));
+  const { remaining: remainingCards, drawn: drawnCards } = draft;
 
   // Shooting state
   const [isShooting, setIsShooting] = useState(false);
@@ -74,7 +54,8 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
   const [targetStates, setTargetStates] = useState<TargetState[]>([]);
 
   // Current result
-  const [currentResult, setCurrentResult] = useState<AssignedPlayer | null>(null);
+  const [currentResult, setCurrentResult] = useState<Card | null>(null);
+  const isComplete = remainingCards.length === 0 && !currentResult;
   const [isPanicFire, setIsPanicFire] = useState(false);
 
   // Timer
@@ -90,9 +71,8 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
   const lastTickRef = useRef<number>(SHOT_CLOCK_SECONDS);
   const captureAreaRef = useRef<HTMLDivElement>(null);
   const joystickRef = useRef({ x: 0, y: 0 });
-
-  const currentPlayer = players[shuffledIndices[currentPlayerIndex]]; // Use shuffled index
-  const remainingPlayers = players.length - currentPlayerIndex;
+  // 시간 초과와 직접 발사가 겹쳐도 한 차례에 한 장만 뽑히게 막는다
+  const shotFiredRef = useRef(false);
 
   // 모바일 조이스틱 콜백
   const handleJoystickMove = useCallback((x: number, y: number) => {
@@ -115,7 +95,7 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
 
   // Initialize target positions
   useEffect(() => {
-    const initialStates: TargetState[] = availableRoles.map(() => ({
+    const initialStates: TargetState[] = remainingCards.map(() => ({
       x: 10 + Math.random() * 80,
       y: 12 + Math.random() * 50,
       vx: (Math.random() - 0.5) * 2 * TARGET_SPEED_MAX,
@@ -123,26 +103,7 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
       floatDelay: Math.random() * 2,
     }));
     setTargetStates(initialStates);
-  }, [availableRoles.length]);
-
-  // Check for auto-finish (1 role left = auto assign to all remaining players)
-  useEffect(() => {
-    if (availableRoles.length === 1 && remainingPlayers >= 1 && !currentResult && !isComplete) {
-      // Auto-assign last role to all remaining players
-      const lastRole = availableRoles[0];
-      const remainingPlayersList = players.slice(currentPlayerIndex);
-
-      const newAssignments: AssignedPlayer[] = remainingPlayersList.map(p => ({
-        player: p,
-        role: lastRole
-      }));
-
-      setAssignedPlayers(prev => [...prev, ...newAssignments]);
-      setAvailableRoles([]);
-      setIsComplete(true);
-      if (soundEnabled) playBeep('hit');
-    }
-  }, [availableRoles, remainingPlayers, currentResult, isComplete, currentPlayerIndex, players, soundEnabled]);
+  }, [remainingCards.length]);
 
   // Timer countdown - paused during tutorial
   useEffect(() => {
@@ -158,7 +119,6 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
         }
 
         if (newTime <= 0 && !isShooting) {
-          setIsPanicFire(true);
           if (soundEnabled) playBeep('timeup');
           setTimeout(() => handleRandomShot(), 100);
         }
@@ -258,45 +218,41 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
     return -1;
   }, []);
 
-  // Random shot (timeout) - still assigns the player's predetermined role
-  const handleRandomShot = useCallback(() => {
-    if (isShooting || availableRoles.length === 0) return;
+  // 맞힌 유니폼에 숨겨진 카드를 공개한다
+  const revealCard = (card: Card, flashMs: number) => {
+    setDraft(prev => drawCard(prev, card.id));
+    setCurrentResult(card);
+    if (soundEnabled) playBeep('hit');
+    setShowFlash(true);
+    setTimeout(() => setShowFlash(false), flashMs);
+  };
+
+  // 시간 초과: 남은 유니폼 중 하나를 랜덤으로 맞힌 것으로 처리한다
+  const handleRandomShot = () => {
+    const card = pickRandomCard(draft);
+    if (shotFiredRef.current || !card) return;
+    shotFiredRef.current = true;
+    setIsPanicFire(true);
     setIsShooting(true);
     if (soundEnabled) playBeep('shoot');
 
-    setTimeout(() => {
-      // Assign the player's predetermined role (same as normal shot)
-      const actualPlayerIndex = shuffledIndices[currentPlayerIndex];
-      const playerRole = initialRoles[actualPlayerIndex];
-
-      const assignment: AssignedPlayer = { player: currentPlayer, role: playerRole };
-      setCurrentResult(assignment);
-
-      setAssignedPlayers(prev => {
-        if (prev.some(p => p.player.id === currentPlayer.id)) return prev;
-        return [...prev, assignment];
-      });
-
-      setAvailableRoles(prev => prev.filter(r => r.shortName !== playerRole.shortName));
-
-      if (soundEnabled) playBeep('hit');
-      setShowFlash(true);
-      setTimeout(() => setShowFlash(false), 150);
-    }, 300);
-  }, [isShooting, availableRoles, currentPlayer, currentPlayerIndex, shuffledIndices, initialRoles, soundEnabled]);
+    setTimeout(() => revealCard(card, 150), 300);
+  };
 
   // Normal shot - ONLY works when targeting a jersey
-  const handleShoot = useCallback(() => {
-    if (isShooting || availableRoles.length === 0) return;
+  const handleShoot = () => {
+    if (shotFiredRef.current || remainingCards.length === 0) return;
 
     // Check if we're actually targeting a jersey
     const hitIdx = getHitRoleIndex();
-    if (hitIdx < 0 || hitIdx >= availableRoles.length) {
+    if (hitIdx < 0 || hitIdx >= remainingCards.length) {
       // Not targeting any jersey - play miss sound and do nothing
       if (soundEnabled) playBeep('miss');
       return;
     }
 
+    const card = remainingCards[hitIdx];
+    shotFiredRef.current = true;
     setIsShooting(true);
     if (soundEnabled) playBeep('shoot');
 
@@ -311,61 +267,21 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
     }
 
     setTimeout(() => {
-      // Assign the player's predetermined role based on their index (not the jersey they shot)
-      const actualPlayerIndex = shuffledIndices[currentPlayerIndex];
-      const playerRole = initialRoles[actualPlayerIndex];
-
-      const assignment: AssignedPlayer = { player: currentPlayer, role: playerRole };
-      setCurrentResult(assignment);
-
-      setAssignedPlayers(prev => {
-        if (prev.some(p => p.player.id === currentPlayer.id)) return prev;
-        return [...prev, assignment];
-      });
-
-      // Remove the role we just assigned from available (for display purposes)
-      setAvailableRoles(prev => prev.filter(r => r.shortName !== playerRole.shortName));
-
-      if (soundEnabled) playBeep('hit');
-      setShowFlash(true);
-      setTimeout(() => setShowFlash(false), 100);
+      revealCard(card, 100);
       setBallState(prev => ({ ...prev, visible: false }));
     }, 400);
-  }, [isShooting, getHitRoleIndex, availableRoles, currentPlayer, currentPlayerIndex, initialRoles, soundEnabled]);
+  };
 
   // Next player
   const handleNextPlayer = () => {
-    // If we are about to move to the last player (one remaining), auto-assign and finish
-    const nextIndex = currentPlayerIndex + 1;
-
-    if (nextIndex >= players.length) {
-      setIsComplete(true);
-      return;
-    }
-
-    if (nextIndex === players.length - 1) {
-      // Last player remaining! Auto-assign without shooting
-      const lastPlayerIndex = shuffledIndices[nextIndex];
-      const lastPlayer = players[lastPlayerIndex];
-      const lastRole = initialRoles[lastPlayerIndex];
-
-      const assignment: AssignedPlayer = { player: lastPlayer, role: lastRole };
-
-      setAssignedPlayers(prev => {
-        if (prev.some(p => p.player.id === lastPlayer.id)) return prev;
-        return [...prev, assignment];
-      });
-
-      setIsComplete(true);
-    } else {
-      setCurrentPlayerIndex(prev => prev + 1);
-      setCurrentResult(null);
-      setIsShooting(false);
-      setIsPanicFire(false);
-      setTimeLeft(SHOT_CLOCK_SECONDS);
-      lastTickRef.current = SHOT_CLOCK_SECONDS;
-      setScopePos({ x: 50, y: 40 });
-    }
+    setDraft(drawLastCard);
+    setCurrentResult(null);
+    setIsShooting(false);
+    shotFiredRef.current = false;
+    setIsPanicFire(false);
+    setTimeLeft(SHOT_CLOCK_SECONDS);
+    lastTickRef.current = SHOT_CLOCK_SECONDS;
+    setScopePos({ x: 50, y: 40 });
   };
 
   // Currently targeted role
@@ -385,11 +301,11 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
           <div ref={captureAreaRef} className="inline-block">
             <Trophy className="w-24 h-24 text-yellow-400 mx-auto mb-6 animate-bounce" />
             <h1 className="text-4xl md:text-6xl font-display text-white mb-4">{t.squadComplete}</h1>
-            <p className="text-gray-400 mb-8">{assignedPlayers.length} {t.rolesAssigned}</p>
+            <p className="text-gray-400 mb-8">{drawnCards.length} {t.rolesAssigned}</p>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-4xl mx-auto mb-8 px-4">
-              {assignedPlayers.map((ap, i) => (
-                <div key={i} className={`${ap.role.color} p-4 rounded-xl text-white text-center`}>
+              {drawnCards.map(ap => (
+                <div key={ap.id} className={`${ap.role.color} p-4 rounded-xl text-white text-center`}>
                   <div className="text-2xl font-display">{ap.role.shortName}</div>
                   <div className="text-sm opacity-80">{ap.player.name}</div>
                   {(ap.player.customMission || ROLE_MISSIONS[ap.role.shortName]) && (
@@ -406,7 +322,7 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
           {/* ShareButton과 Back to Setup 버튼은 캡처 영역 밖 */}
           <div className="mb-4 mt-8">
             <ShareButton
-              assignedPlayers={assignedPlayers.map(ap => ({
+              assignedPlayers={drawnCards.map(ap => ({
                 ...ap.player,
                 role: ap.role.fullName,
                 shortRole: ap.role.shortName,
@@ -441,7 +357,7 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
               DRAFTING: <span className="text-white font-bold text-lg tracking-widest ml-1">???</span>
             </div>
             <div className="text-gray-500 text-xs font-mono">
-              {remainingPlayers} left • {availableRoles.length} roles
+              {remainingCards.length} left
             </div>
           </div>
         </div>
@@ -549,14 +465,14 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
       {/* Available Roles as Targets */}
       {!currentResult && (
         <div className="absolute inset-0 z-20">
-          {availableRoles.map((role, idx) => {
+          {remainingCards.map((card, idx) => {
             const state = targetStates[idx];
             if (!state) return null;
             return (
-              <div key={role.shortName} ref={el => { jerseyRefs.current[idx] = el; }} className="absolute transition-transform duration-100"
+              <div key={card.id} ref={el => { jerseyRefs.current[idx] = el; }} className="absolute transition-transform duration-100"
                 style={{ top: `${state.y}%`, left: `${state.x}%`, transform: 'translate(-50%, -50%)' }}>
                 <Jersey
-                  player={{ id: role.shortName, name: '???', role: '', number: 0, color: shuffledColors[idx % shuffledColors.length] }}
+                  player={{ id: card.id, name: '???', role: '', number: 0, color: shuffledColors[idx % shuffledColors.length] }}
                   isHit={false}
                   isFocused={currentTargetIdx === idx}
                   showDebugHitbox={DEBUG_HITBOX}
@@ -672,7 +588,7 @@ export const GameInterface: React.FC<GameInterfaceProps> = ({ players, onBack, l
             </div>
 
             <button onClick={handleNextPlayer} className="mt-8 px-10 py-4 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-400 hover:to-red-400 text-white font-bold text-lg uppercase rounded-xl transition-all shadow-lg">
-              {remainingPlayers <= 1 ? 'Finish Draft' : 'Next Player'}
+              {remainingCards.length <= 1 ? 'Finish Draft' : 'Next Player'}
             </button>
           </div>
         </div>
