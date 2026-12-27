@@ -5,6 +5,7 @@ import { ResultScreen } from './screens/ResultScreen';
 import { TRANSLATIONS } from './content/translations';
 import { Assignment } from './draft/draft';
 import { createDeck, getParticipants } from './draft/settings';
+import { trackGameEvent } from './utils/analytics';
 import { readUrlLanguage, replaceUrlLanguage } from './utils/language';
 import { loadSettings, saveSettings } from './utils/storage';
 
@@ -97,7 +98,10 @@ const App: React.FC = () => {
         <SetupScreen
           settings={settings}
           onSettingsChange={setSettings}
-          onStart={() => setMode('game')}
+          onStart={() => {
+            trackGameEvent('game_start', settings);
+            setMode('game');
+          }}
         />
       )}
       {mode === 'game' && (
@@ -107,6 +111,7 @@ const App: React.FC = () => {
           language={language}
           onBack={() => setMode('setup')}
           onComplete={result => {
+            trackGameEvent('game_complete', settings);
             setAssignments(result);
             setMode('result');
           }}
