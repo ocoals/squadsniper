@@ -87,7 +87,7 @@ SUB1~3 (교체 선수), RES (예비), MED (의무), KIT (장비), VAR (심판), 
 ## 📁 프로젝트 구조
 
 ```
-squad-sniper/
+squadsniper/
 ├── components/
 │   ├── GameInterface.tsx    # 게임 메인 로직
 │   ├── SetupScreen.tsx       # 선수 설정 화면

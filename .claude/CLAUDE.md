@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 의존성 설치
 ```bash
-cd Squad-Sniper
+cd squadsniper
 npm install
 ```
 
